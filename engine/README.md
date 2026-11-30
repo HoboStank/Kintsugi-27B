@@ -22,6 +22,7 @@ The source of each release build is a release asset. Licence: MIT, the same as l
 
 | Engine | Bundles | Source asset | sha256 |
 |---|---|---|---|
+| `4006ce3f7` | v1.2.5 (Windows and Linux) | `Kintsugi-27B-v1.2.5-engine-src-4006ce3f7.tar.gz` (43,076,028 bytes) | `ea10630332395b16aae675ecade76fbd03fb9850a7100de69730b21d4e86cd3d` |
 | `605d621eb` | v1.2.4 (Windows and Linux) | `Kintsugi-27B-v1.2.4-engine-src-605d621eb.tar.gz` (43,073,106 bytes) | `e9a9fa54e211b76458d102e85572d1ce5d785c02d04d678518f0676e244c9725` |
 | `726bcfb15` | v1.2.2 and v1.2.3 (Windows and Linux) | `Kintsugi-27B-v1.2.2-engine-src-726bcfb15.tar.gz` (43,069,210 bytes) | `e861d2781922427ea4334a2d2c6efa3b606fff2115884c0fe817e203bf5115e2` |
 | `7d9bb6296` | v1.1.7, v1.2 and v1.2.1 (Windows and Linux) | `Kintsugi-27B-v1.1.7-engine-src-7d9bb6296.tar.gz` (43,086,685 bytes) | `7e0e727c66095394a38600d32f6dc737e93c0ec98272bb5c649be763e5602039` |
@@ -31,6 +32,17 @@ The source of each release build is a release asset. Licence: MIT, the same as l
 | `5f393adb5` | v1.1 (Windows and Linux), v1.1.1 (Linux) | `Kintsugi-27B-v1.1-engine-src-5f393adb5.tar.gz` (37,360,262 bytes) | `ded8fd4ee8c67c1088b173bd49a21ab201a1407d1ee64b2bcd01f9d3ebcaf4a6` |
 | `af70fc544` | v1.0.4 (Linux) | `Kintsugi-27B-v1.0.4-engine-src-af70fc544.tar.gz` (37,359,975 bytes) | `553c2222a156f5734be39206b19cb0bbd084d881bc473c9298d340ad807edd00` |
 | `c07efbec5` | v1 to v1.0.3 (Windows) | `Kintsugi-27B-v1-engine-src-c07efbec5.tar.gz` (37,358,085 bytes) | `0e8f2a1c3c293ce83ca9892e2ba61a3b3beaaa8870ecc907f2a047092d6391b7` |
+
+`4006ce3f7` = `605d621eb` + the five commits of sb32445 (issue #32; their authorship kept), all behind environment
+variables. `GGML_CUDA_KV_TIER_STAGING_AHEAD=<MiB>` (`ggml-cuda.cu`): partial look-ahead for the tiered K/V cache: the
+first <MiB> of each run of K/V cells in host memory sit in one of two small head sets that the attention ops take in
+turn, so the head of the next op is copied while the current op reads (costs <MiB> of VRAM per host run; 0 or unset =
+off). `GGML_CUDA_KV_TIER_STAGING_SETS=2`:
+two whole staging sets (the step before; not used by the launcher). `GGML_ESCHA_GEMV_SPLIT_OC=a,b,...`
+(`escha-gemv.cu`): the split GEMV (`GGML_ESCHA_GEMV_CFG=split`) only for these output widths. `llama-kv-cache.cpp`:
+the tiered buffers carry their layer order in the tag. Same bits with each setting on or off (our checks: tokens and
+top-10 log-probs). The v1.2.5 launcher sets `GGML_CUDA_KV_TIER_STAGING_AHEAD=16` when it uses the DFlash2 drafter and the user did not
+set it.
 
 `605d621eb` = `726bcfb15` + two fixes. Server (`tools/server/server-task.cpp`, `server-context.cpp`): a failed host
 allocation for the RAM prompt cache or a context checkpoint skips that entry (one line `prompt cache: not saved (out

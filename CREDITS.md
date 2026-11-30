@@ -56,6 +56,9 @@ Kintsugi-27B stands on a lot of other people's work. If we missed you, tell us a
   #21436), with the context checkpoints as a second cause: the same failure that v1.2.4 fixes.
 - **jpgaribotti (Juan Pablo Garibotti Arias)**: llama.cpp PR #30382, which fixes the same tool-call argument-order
   problem in the same way (optional arguments in any order); our v1.2.4 fix was written separately.
+- **sb32445**: two engine speed settings (Kintsugi-27B issue #32), in the engine since v1.2.5 with their authorship
+  kept: the K/V look-ahead for the cells in system RAM (`GGML_CUDA_KV_TIER_STAGING_AHEAD`, on by default in the
+  launcher with the DFlash2 drafter) and the split GEMV for chosen output widths (`GGML_ESCHA_GEMV_SPLIT_OC`, opt-in).
 
 ## Drafting
 

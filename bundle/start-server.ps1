@@ -51,6 +51,9 @@
 #   KINTSUGI_CHAT_TEMPLATE chat template file (default templates\kintsugi.jinja: the model's template, except that a
 #                          system message after the first turn, as Claude Code sends, is accepted); "model" = the
 #                          template inside the model file; any other value = the path of your own template
+#   GGML_CUDA_KV_TIER_STAGING_AHEAD  K/V look-ahead in MiB: the engine copies the K/V cells in system RAM ahead of
+#                          use. Default 16 with the DFlash2 drafter (faster replies in long chats; about 32 MiB of
+#                          VRAM); not set with MTP + lookup drafting. Your value wins (0 = off)
 param([int]$Port = 8080, [string]$Effort = '', [string]$ToolRules = '', [switch]$Wait, [switch]$DryRun)
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -336,6 +339,7 @@ $HeadMiB = [int][math]::Round(((FileLength $Model) - 10546686688) / 1MB)
 # ---- load or the warm-up request fails, the launcher keeps that log, stops the server (and the layer) and starts again
 # ---- with MTP + lookup drafting. KINTSUGI_DRAFT=dflash fails instead. Only with -Wait (the warm-up needs it).
 $Retried = $false; $SetDflashUb = $false
+$SetAhead = $false
 function Test-MtpRetry($why) {
     if (-not ($script:Mode -eq 'dflash' -and $script:DraftSet -eq 'auto' -and -not $script:Retried)) { return $false }
     $failLog = $script:log -replace '\.log$', '.dflash-failed.log'
@@ -354,6 +358,7 @@ function Test-MtpRetry($why) {
         Start-Sleep 1
     }
     if ($script:SetDflashUb) { Remove-Item Env:LLAMA_DFLASH_DRAFT_UBATCH -ErrorAction SilentlyContinue }
+    if ($script:SetAhead) { Remove-Item Env:GGML_CUDA_KV_TIER_STAGING_AHEAD -ErrorAction SilentlyContinue; $script:SetAhead = $false }
     $script:Retried = $true
     $true
 }
@@ -558,6 +563,9 @@ function Test-MtpRetry($why) {
     if ($Draft -gt 0) { $env:LLAMA_RS_REPLAY = '1'; $env:GGML_CUDA_SHARED_POOL = '1'; if (-not $env:LLAMA_MTP_DRAFT_UBATCH) { $env:LLAMA_MTP_DRAFT_UBATCH = '256' } }
     $env:LLAMA_ARG_CHECKPOINT_EVERY_NT = '8192'
     if (-not $env:GGML_CUDA_POOL_RESERVE_MIB) { $env:GGML_CUDA_POOL_RESERVE_MIB = '96' }
+    # K/V look-ahead (v1.2.5, sb32445): on by default only with the DFlash2 drafter (the measured setup); a user value wins.
+    $AheadUser = [bool]$env:GGML_CUDA_KV_TIER_STAGING_AHEAD
+    if ($Mode -eq 'dflash' -and -not $AheadUser) { $env:GGML_CUDA_KV_TIER_STAGING_AHEAD = '16'; $SetAhead = $true }
     # Spill guard: the engine prints a "spill" line when the server's dedicated GPU memory goes past this figure.
     if (-not $env:GGML_CUDA_DEDICATED_CEILING_MIB) { $env:GGML_CUDA_DEDICATED_CEILING_MIB = "$Ceiling" }
     if ($Head2 -gt 0) { $env:LLAMA_HEAD2 = "$Head2"; if (-not $env:LLAMA_HEAD2_TYPE) { $env:LLAMA_HEAD2_TYPE = 'q4_0' } }
@@ -664,6 +672,7 @@ function Test-MtpRetry($why) {
         }
     }
     Write-Host "kv     $Kv, tiered: cells 0..$Cells in VRAM, $Cells..$Ctx in system RAM (free $($TotalMiB - $UsedMiB) MiB, reserved $ReservedMiB, ceiling $Ceiling, fixed $Fixed, growth $Growth, margin $Margin ($MarginWhy))"
+    Write-Host "ahead  K/V look-ahead $(if ($AheadUser) { "GGML_CUDA_KV_TIER_STAGING_AHEAD=$($env:GGML_CUDA_KV_TIER_STAGING_AHEAD) (your value; MiB; 0 = off)" } elseif ($SetAhead) { "GGML_CUDA_KV_TIER_STAGING_AHEAD=16 (DFlash2; MiB; it works on the K/V cells in system RAM; 0 = off)" } else { "off (no DFlash2 drafter in use; set GGML_CUDA_KV_TIER_STAGING_AHEAD=16 to try it)" })"
     Write-Host "template $(if ($Template -eq 'model') { 'the model file''s own' } else { $Template })"
     if ($Head2 -gt 0) { Write-Host "head   two-stage: first stage q4_0 in VRAM, $Head2 exact candidates for each row from system RAM" }
     Write-Host "spec   $(if ($Mode -eq 'off') { 'off' } elseif ($Mode -eq 'dflash') { "DFlash2 draft 7 ($(Split-Path $Drafter -Leaf))" } else { "MTP draft $Draft + lookup" }); thinking $Think; effort $Effort; read $($env:GGML_ESCHA_PREFILL)"

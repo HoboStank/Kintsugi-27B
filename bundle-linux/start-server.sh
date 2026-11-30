@@ -49,6 +49,9 @@
 #   KINTSUGI_EXTRA         more llama-server arguments
 #   KINTSUGI_CHAT_TEMPLATE chat template file (default templates/kintsugi.jinja); "model" = the template inside the
 #                          model file; any other value = the path of your own template
+#   GGML_CUDA_KV_TIER_STAGING_AHEAD  K/V look-ahead in MiB: the engine copies the K/V cells in system RAM ahead of
+#                          use. Default 16 with the DFlash2 drafter (faster replies in long chats; about 32 MiB of
+#                          VRAM); not set with MTP + lookup drafting. Your value wins (0 = off)
 #   KINTSUGI_TEST_DRIVER   replaces the driver version that nvidia-smi gives (tests)
 set -u
 # the bundle folder, resolved (readlink -f): the same path whether the script, the folder or a parent is reached
@@ -352,6 +355,9 @@ SET_DFLASH_UB=0; [ "$MODE" = dflash ] && [ -z "${LLAMA_DFLASH_DRAFT_UBATCH:-}" ]
 if [ "$DRAFT" -gt 0 ]; then export LLAMA_RS_REPLAY=1 GGML_CUDA_SHARED_POOL=1; export LLAMA_MTP_DRAFT_UBATCH="${LLAMA_MTP_DRAFT_UBATCH:-256}"; fi
 export LLAMA_ARG_CHECKPOINT_EVERY_NT=8192
 export GGML_CUDA_POOL_RESERVE_MIB="${GGML_CUDA_POOL_RESERVE_MIB:-96}"
+# K/V look-ahead (v1.2.5, sb32445): on by default only with the DFlash2 drafter (the measured setup); a user value wins.
+AHEAD_USER=0; [ -n "${GGML_CUDA_KV_TIER_STAGING_AHEAD:-}" ] && AHEAD_USER=1
+SET_AHEAD=0; if [ "$MODE" = dflash ] && [ $AHEAD_USER = 0 ]; then export GGML_CUDA_KV_TIER_STAGING_AHEAD=16; SET_AHEAD=1; fi
 export GGML_CUDA_DEDICATED_CEILING_MIB="${GGML_CUDA_DEDICATED_CEILING_MIB:-$CEILING}"
 if [ "$HEAD2" -gt 0 ]; then export LLAMA_HEAD2="$HEAD2" LLAMA_HEAD2_TYPE="${LLAMA_HEAD2_TYPE:-q4_0}"; fi
 READ="$(pick READ fast)"
@@ -451,6 +457,9 @@ if [ "$SLOTS" -gt 1 ]; then
   fi
 fi
 echo "kv     $KV, tiered: cells 0..$CELLS in VRAM, $CELLS..$CTX in system RAM (free $((TOTAL - USED)) MiB, reserved $RESERVED, ceiling $CEILING, fixed $FIXED, growth $GROWTH, margin $MARGIN ($MARGIN_WHY))"
+if [ $AHEAD_USER = 1 ]; then echo "ahead  K/V look-ahead GGML_CUDA_KV_TIER_STAGING_AHEAD=$GGML_CUDA_KV_TIER_STAGING_AHEAD (your value; MiB; 0 = off)"
+elif [ $SET_AHEAD = 1 ]; then echo "ahead  K/V look-ahead GGML_CUDA_KV_TIER_STAGING_AHEAD=16 (DFlash2; MiB; it works on the K/V cells in system RAM; 0 = off)"
+else echo "ahead  K/V look-ahead off (no DFlash2 drafter in use; set GGML_CUDA_KV_TIER_STAGING_AHEAD=16 to try it)"; fi
 echo "template $([ "$TEMPLATE" = model ] && echo "the model file's own" || echo "$TEMPLATE")"
 [ "$HEAD2" -gt 0 ] && echo "head   two-stage: first stage q4_0 in VRAM, $HEAD2 exact candidates for each row from system RAM"
 case "$MODE" in off) SPEC_TXT=off ;; dflash) SPEC_TXT="DFlash2 draft 7 ($(basename "$DRAFTER"))" ;; *) SPEC_TXT="MTP draft $DRAFT + lookup" ;; esac
@@ -519,6 +528,7 @@ retry_mtp() {   # retry_mtp <why>: returns only when no retry applies
     [ -n "$u" ] && [ "$u" -le $((USED + 64)) ] && break; sleep 1
   done
   [ "$SET_DFLASH_UB" = 1 ] && unset LLAMA_DFLASH_DRAFT_UBATCH
+  [ "$SET_AHEAD" = 1 ] && unset GGML_CUDA_KV_TIER_STAGING_AHEAD
   exec env KINTSUGI_DRAFT=mtp KINTSUGI_DFLASH_RETRIED=1 bash "$ROOT/start-server.sh" ${ORIG_ARGS[@]+"${ORIG_ARGS[@]}"}
 }
 if [ $WAIT = 0 ]; then

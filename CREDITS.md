@@ -51,6 +51,9 @@ Kintsugi-27B stands on a lot of other people's work. If we missed you, tell us a
   in v1.1.2.
 - **frozenblade1224**: tool definitions held back from the model when `tool_choice` is "none" (llama.cpp PR #30434),
   the approach of the v1.1.5 fix.
+- **cwriter**: the check that a saved prompt state has its full size (llama.cpp PR #30137), ported in v1.2.4.
+- **sjoelund**: the report of the server that stops at a prompt-cache save when memory is short (llama.cpp issue
+  #21436), with the context checkpoints as a second cause: the same failure that v1.2.4 fixes.
 
 ## Drafting
 

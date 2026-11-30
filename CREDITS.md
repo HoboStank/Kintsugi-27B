@@ -54,6 +54,8 @@ Kintsugi-27B stands on a lot of other people's work. If we missed you, tell us a
 - **cwriter**: the check that a saved prompt state has its full size (llama.cpp PR #30137), ported in v1.2.4.
 - **sjoelund**: the report of the server that stops at a prompt-cache save when memory is short (llama.cpp issue
   #21436), with the context checkpoints as a second cause: the same failure that v1.2.4 fixes.
+- **jpgaribotti (Juan Pablo Garibotti Arias)**: llama.cpp PR #30382, which fixes the same tool-call argument-order
+  problem in the same way (optional arguments in any order); our v1.2.4 fix was written separately.
 
 ## Drafting
 

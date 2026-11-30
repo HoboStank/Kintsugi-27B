@@ -5,6 +5,31 @@ the same for every version below: when a new bundle comes out, download only the
 [Releases page](https://github.com/professorpalmer/Kintsugi-27B/releases) also has the engine source
 (`Kintsugi-27B-v1-engine-src-c07efbec5.tar.gz`, sha256 `0e8f2a1c3c293ce83ca9892e2ba61a3b3beaaa8870ecc907f2a047092d6391b7`).
 
+## v1.2.5 (2026-11-30)
+
+- The same model file (sha256 `0510bae8...`), layer, templates and defaults as v1.2.4 (the default window stays
+  262,144). Engine `4006ce3f7` = `605d621eb` + two speed settings of sb32445 (issue #32), each behind an environment
+  variable. Changed engine files: Windows `ggml-cuda.dll` and `llama.dll` (the new code), and `ggml-base.dll`,
+  `llama-common.dll`, `llama-server-impl.dll` (only the commit text, the build number and link timestamps changed
+  in these three); Linux `libggml-cuda.so.0.21.0` and `libllama.so.0.2.0` (the new code), and
+  `libllama-common.so.0.2.0` and `llama-server` (the commit text). All other engine files are the v1.2.4 files. `llama-server --version`
+  prints `build 10870, commit 4006ce3f7`. The launchers (`start-server.ps1`, `start-server.sh`) have one new default
+  (with the DFlash2 drafter only) and one new output line (`ahead ...`).
+- **Faster replies in long chats (on by default with the DFlash2 drafter).** When a chat is longer than the K/V cells
+  in VRAM, the cells after them are in system RAM, and the engine copies them to the GPU for each attention step.
+  With `GGML_CUDA_KV_TIER_STAGING_AHEAD=16` the engine starts the copy of the next step while the current step reads.
+  The launcher sets it when it uses the DFlash2 drafter (the optional download), the setup we measured. On our RTX
+  4070 12 GB (Windows, the launcher defaults with the drafter): decode 14.0 % faster at 200,000 tokens and 12.1 %
+  faster at 245,000 tokens (the release check of the v1.2.5 zip: 14.8 % at 200,000); at 131,072 tokens and less the
+  change was 0.3 % or less. The tokens and the top-10 log-probs were the same at every depth we tested (4,096 to
+  245,000). It uses about 32 MiB more VRAM. To turn it off, set `GGML_CUDA_KV_TIER_STAGING_AHEAD=0`. With MTP +
+  lookup drafting (no drafter file) the launcher does not set it: we did not measure its speed there, and on that
+  path it also writes extra lines to the server log. A card that holds the whole window in VRAM does not use it.
+- **Opt-in: `GGML_ESCHA_GEMV_SPLIT_OC=1024,6144,12288`.** This setting gives a different GEMV kernel shape for three
+  output widths of the model. On our RTX 4070: decode 1.2 to 1.9 % faster at 4,096 to 131,072 tokens, the same
+  tokens and top-10 log-probs. It is not on by default: we tested it on one card only, the gain is small, and the best
+  widths depend on the number of SMs of the card. Linux speed was not measured for either setting.
+
 ## v1.2.4 (2026-11-30)
 
 - The same model file (sha256 `0510bae8...`), launcher, layer and defaults as v1.2.3 (the default window stays

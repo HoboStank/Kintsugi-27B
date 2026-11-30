@@ -5,6 +5,31 @@ the same for every version below: when a new bundle comes out, download only the
 [Releases page](https://github.com/professorpalmer/Kintsugi-27B/releases) also has the engine source
 (`Kintsugi-27B-v1-engine-src-c07efbec5.tar.gz`, sha256 `0e8f2a1c3c293ce83ca9892e2ba61a3b3beaaa8870ecc907f2a047092d6391b7`).
 
+## v1.2.4 (2026-11-30)
+
+- The same model file (sha256 `0510bae8...`), launcher, layer and defaults as v1.2.3 (the default window stays
+  262,144). Engine `605d621eb` = `726bcfb15` + two fixes. Changed engine files: Windows `llama-common.dll`,
+  `llama-server-impl.dll`, the `llama-server.exe` stub, and `ggml-base.dll` and `llama.dll` (only the commit text and
+  link timestamps changed in these two); Linux `libllama-common.so.0.2.0`, `libllama-server-impl.so` and
+  `llama-server`. All other engine files are the v1.2.3 files. `llama-server --version` prints
+  `build 10865, commit 605d621eb`.
+- **The server no longer stops when the PC is short of memory at a cache save.** When a new request starts, the
+  server can save the last prompt to its RAM cache, with a copy of each context checkpoint of that prompt. When the
+  memory for this copy (or for a new context checkpoint) was not available, the server stopped with no message
+  (Windows: exit code 0xC0000409). Now it writes one line, `prompt cache: not saved (out of memory: N MiB)` or
+  `context checkpoint: not saved (out of memory: N MiB)`, and answers the request. A prompt that is not saved is
+  read again the next time (slower, the same answer). The check that a saved state has its full size is from
+  llama.cpp PR #30137 (cwriter); llama.cpp issue #21436 (sjoelund) reports the same failure.
+  Why it happened: at the launcher defaults the server uses about 19 GB of commit (RAM + page file). On our PC with
+  32 GB of RAM and other programs open, only 0.5 to 0.9 GB of commit stayed free while the server ran, and one cache
+  save of a 31,000-token prompt with its checkpoints needs about 1.6 GB.
+- **A tool call with its arguments in another order than the schema is no longer lost.** The parser of the
+  Kintsugi-27B tool format took optional arguments only after all required ones. A call with an optional argument
+  first (for example `timeout` before `command`) did not match, and the server dropped the whole call with no
+  message (no tool call and no text). Now optional arguments can come before, between or after the required ones;
+  each required argument must still be there once. In normal generation the grammar keeps the schema order, so this
+  happened only with text that the grammar did not control (for example an assistant prefill).
+
 ## v1.2.3 (2026-11-28)
 
 - The same model file (sha256 `0510bae8...`) and the same engine (`726bcfb15`) as v1.2.2: no engine file changed.

@@ -22,6 +22,7 @@ The source of each release build is a release asset. Licence: MIT, the same as l
 
 | Engine | Bundles | Source asset | sha256 |
 |---|---|---|---|
+| `605d621eb` | v1.2.4 (Windows and Linux) | `Kintsugi-27B-v1.2.4-engine-src-605d621eb.tar.gz` (43,073,106 bytes) | `e9a9fa54e211b76458d102e85572d1ce5d785c02d04d678518f0676e244c9725` |
 | `726bcfb15` | v1.2.2 and v1.2.3 (Windows and Linux) | `Kintsugi-27B-v1.2.2-engine-src-726bcfb15.tar.gz` (43,069,210 bytes) | `e861d2781922427ea4334a2d2c6efa3b606fff2115884c0fe817e203bf5115e2` |
 | `7d9bb6296` | v1.1.7, v1.2 and v1.2.1 (Windows and Linux) | `Kintsugi-27B-v1.1.7-engine-src-7d9bb6296.tar.gz` (43,086,685 bytes) | `7e0e727c66095394a38600d32f6dc737e93c0ec98272bb5c649be763e5602039` |
 | `8f12baacf` | v1.1.6 (Windows and Linux) | `Kintsugi-27B-v1.1.6-engine-src-8f12baacf.tar.gz` (43,075,805 bytes) | `c1c7812e1193f5604ee243cead1b269d49d160d72e1accb2b5564bc0d4081d1d` |
@@ -30,6 +31,15 @@ The source of each release build is a release asset. Licence: MIT, the same as l
 | `5f393adb5` | v1.1 (Windows and Linux), v1.1.1 (Linux) | `Kintsugi-27B-v1.1-engine-src-5f393adb5.tar.gz` (37,360,262 bytes) | `ded8fd4ee8c67c1088b173bd49a21ab201a1407d1ee64b2bcd01f9d3ebcaf4a6` |
 | `af70fc544` | v1.0.4 (Linux) | `Kintsugi-27B-v1.0.4-engine-src-af70fc544.tar.gz` (37,359,975 bytes) | `553c2222a156f5734be39206b19cb0bbd084d881bc473c9298d340ad807edd00` |
 | `c07efbec5` | v1 to v1.0.3 (Windows) | `Kintsugi-27B-v1-engine-src-c07efbec5.tar.gz` (37,358,085 bytes) | `0e8f2a1c3c293ce83ca9892e2ba61a3b3beaaa8870ecc907f2a047092d6391b7` |
+
+`605d621eb` = `726bcfb15` + two fixes. Server (`tools/server/server-task.cpp`, `server-context.cpp`): a failed host
+allocation for the RAM prompt cache or a context checkpoint skips that entry (one line `prompt cache: not saved (out
+of memory: N MiB)` or `context checkpoint: not saved (out of memory: N MiB)`) instead of ending the process; a short
+state write drops the cache entry (the check of llama.cpp PR #30137, cwriter). Before, the uncaught `std::bad_alloc`
+ended the server (on Windows exit code 0xC0000409 with no text) when commit was low at a new task; the same failure
+as llama.cpp issue #21436 (sjoelund). Tool calls (`common/chat.cpp`, the Qwen3-Coder format of Kintsugi-27B): optional
+arguments may come before or between the required ones (before, such a call was dropped whole, with no tool call and
+no content); each required argument still once. New `test-chat` cases. The GPU code is unchanged.
 
 `7d9bb6296` = `8f12baacf` + (issue #17): the layer split of a model load no longer divides by 0 when every card
 reports 0 bytes free (an equal split; before: `invalid vector subscript` at the drafter load); host-memory errors

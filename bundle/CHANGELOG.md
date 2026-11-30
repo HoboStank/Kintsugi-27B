@@ -9,8 +9,10 @@ the same for every version below: when a new bundle comes out, download only the
 
 - The same model file (sha256 `0510bae8...`), launcher, layer and defaults as v1.2.3 (the default window stays
   262,144). Engine `605d621eb` = `726bcfb15` + two fixes. Changed engine files: Windows `llama-common.dll`,
-  `llama-server-impl.dll` and the `llama-server.exe` stub; Linux `libllama-common.so.0.2.0`,
-  `libllama-server-impl.so` and `llama-server`. All other engine files are the v1.2.3 files.
+  `llama-server-impl.dll`, the `llama-server.exe` stub, and `ggml-base.dll` and `llama.dll` (only the commit text and
+  link timestamps changed in these two); Linux `libllama-common.so.0.2.0`, `libllama-server-impl.so` and
+  `llama-server`. All other engine files are the v1.2.3 files. `llama-server --version` prints
+  `build 10865, commit 605d621eb`.
 - **The server no longer stops when the PC is short of memory at a cache save.** When a new request starts, the
   server can save the last prompt to its RAM cache, with a copy of each context checkpoint of that prompt. When the
   memory for this copy (or for a new context checkpoint) was not available, the server stopped with no message

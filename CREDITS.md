@@ -111,6 +111,10 @@ measurements.
 - **user12043**: the first report from an AMD processor with Radeon 8060S graphics (gfx1151, Garuda Linux, #33).
   The builds have no code for this chip; the report shows that the self-test then stops at step 1 with a plain
   message.
+- **RichardYule**: the first RDNA4 test on native Windows (RX 9070 XT, Windows 11, an integrated GPU next to the
+  card, #40). The amd-v1.0 run passed every check (7 PASS, 0 FAIL, the card chosen by itself, KL +0.01 % against our
+  CUDA engine), with extra recall checks at 18,269 and 49,410 tokens. The report also shows a context window that
+  is smaller than the card allows when other programs hold VRAM at the start; the cause is open in #40.
 - **turboderp (exllamav3)**: the ROCm port of the EXL3 kernels: the emulated tensor-core fragments (`ptx_rocm.cuh`)
   and the native RDNA GEMV kernels (the one-row kernel, the multi-row core, and in amd-test-5 the "tiles" core,
   the multi-row design and the fused rotation epilogue), MIT.
